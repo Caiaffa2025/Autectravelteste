@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: employees
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (required, email format)
+    //   - dept: string (required)
+    //   - position: string (required)
+    //   - role: string (required, enum: Admin, Colaborador)
+    //   - status: string (required, enum: Ativo, Férias, Inativo)
+    //
+    // Collection: quotations
+    // Fields:
+    //   - title: string (required)
+    //   - employeeId: string (required)
+    //   - employeeName: string (required)
+    //   - origin: string (required)
+    //   - destination: string (required)
+    //   - date: string (required, date format)
+    //   - priority: string (required, enum: Alta, Média, Baixa)
+    //   - status: string (required, enum: Aguardando Aprovação, Aprovada, Recusada)
+    //   - estimatedValue: string (required)
+    //   - notes: string (optional)
+    //   - services: map (optional)
+    //   - createdAt: timestamp (required)
+    //   - createdBy: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "scaiaffa2014@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDate(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['name', 'email', 'dept', 'position', 'role', 'status']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.dept is string &&
+             data.position is string &&
+             data.role in ['Admin', 'Colaborador'] &&
+             data.status in ['Ativo', 'Férias', 'Inativo'];
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll(['title', 'employeeId', 'employeeName', 'origin', 'destination', 'date', 'priority', 'status', 'estimatedValue', 'createdAt', 'createdBy']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.employeeId is string &&
+             data.employeeName is string &&
+             data.origin is string &&
+             data.destination is string &&
+             isValidDate(data.date) &&
+             data.priority in ['Alta', 'Média', 'Baixa'] &&
+             data.status in ['Aguardando Aprovação', 'Aprovada', 'Recusada'] &&
+             data.estimatedValue is string &&
+             data.createdAt is timestamp &&
+             data.createdBy == request.auth.uid;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['description', 'category', 'amount', 'date', 'status', 'employeeId', 'employeeName', 'createdAt', 'createdBy']) &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 500 &&
+             data.category in ['Alimentação', 'Transporte', 'Hospedagem', 'Outros'] &&
+             data.amount is string &&
+             isValidDate(data.date) &&
+             data.status in ['Pendente', 'Em Revisão', 'Aprovado', 'Recusado'] &&
+             data.employeeId is string &&
+             data.employeeName is string &&
+             data.createdAt is timestamp &&
+             data.createdBy == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /employees/{employeeId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidEmployee(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /quotations/{quotationId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidQuotation(request.resource.data);
+      allow update: if isAuthenticated() && isValidQuotation(request.resource.data) && 
+                      (isAdmin() || request.resource.data.createdBy == resource.data.createdBy);
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.createdBy == request.auth.uid);
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidExpense(request.resource.data);
+      allow update: if isAuthenticated() && isValidExpense(request.resource.data) && 
+                      (isAdmin() || request.resource.data.createdBy == resource.data.createdBy);
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

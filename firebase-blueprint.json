@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "A company employee authorized to request travel services.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the employee" },
+        "email": { "type": "string", "format": "email", "description": "Corporate email" },
+        "dept": { "type": "string", "description": "Department" },
+        "position": { "type": "string", "description": "Job position" },
+        "role": { "type": "string", "enum": ["Admin", "Colaborador"], "description": "Access role" },
+        "status": { "type": "string", "enum": ["Ativo", "Férias", "Inativo"], "description": "Current status" },
+        "uid": { "type": "string", "description": "Firebase Auth UID if linked" }
+      },
+      "required": ["name", "email", "dept", "position", "role", "status"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "A travel quotation request.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Title of the trip" },
+        "employeeId": { "type": "string", "description": "ID of the employee requesting" },
+        "employeeName": { "type": "string", "description": "Name of the employee (denormalized for display)" },
+        "origin": { "type": "string", "description": "Origin city" },
+        "destination": { "type": "string", "description": "Destination city" },
+        "date": { "type": "string", "format": "date", "description": "General planned date" },
+        "priority": { "type": "string", "enum": ["Alta", "Média", "Baixa"], "description": "Priority level" },
+        "status": { "type": "string", "enum": ["Aguardando Aprovação", "Aprovada", "Recusada"], "description": "Current status" },
+        "estimatedValue": { "type": "string", "description": "Estimated value in BRL" },
+        "notes": { "type": "string", "description": "Additional notes" },
+        "services": {
+          "type": "object",
+          "properties": {
+            "flight": {
+              "type": "object",
+              "properties": {
+                "departure": { "type": "string" },
+                "return": { "type": "string" }
+              }
+            },
+            "hotel": {
+              "type": "object",
+              "properties": {
+                "checkIn": { "type": "string" },
+                "checkOut": { "type": "string" }
+              }
+            },
+            "car": {
+              "type": "object",
+              "properties": {
+                "pickup": { "type": "string" },
+                "return": { "type": "string" }
+              }
+            }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "description": "UID of the user who created the record" }
+      },
+      "required": ["title", "employeeId", "origin", "destination", "date", "priority", "status", "estimatedValue"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "A travel expense reimbursement request.",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["Alimentação", "Transporte", "Hospedagem", "Outros"] },
+        "amount": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "status": { "type": "string", "enum": ["Pendente", "Em Revisão", "Aprovado", "Recusado"] },
+        "employeeId": { "type": "string", "description": "ID of the employee" },
+        "employeeName": { "type": "string", "description": "Name of the employee" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["description", "category", "amount", "date", "status", "employeeId", "employeeName"]
+    }
+  },
+  "firestore": {
+    "/employees/{employeeId}": {
+      "schema": "Employee",
+      "description": "Collection of employees"
+    },
+    "/quotations/{quotationId}": {
+      "schema": "Quotation",
+      "description": "Collection of travel quotations"
+    },
+    "/expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "Collection of travel expenses"
+    }
+  }
+}
